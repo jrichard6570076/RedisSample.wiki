@@ -59,6 +59,8 @@ namespace RedisService.Cache
     }
 }
 ```
+
+
 then create the interface
 ```
 public interface ICacheService
@@ -69,7 +71,105 @@ public interface ICacheService
 }
 ```
 
+```
+On RedisSapmle Project add this ligne on Programm.cs
 
+```
+// Add Dependency for cache service
+builder.Services.AddScoped<ICacheService, CacheService>();
+````
+Create the RedisController
+```
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using RedisService.Cache;
+
+namespace RedisSample.Controllers
+{
+   
+    [Route("api/[controller]")]
+    [ApiController]
+    public class RedisController : ControllerBase
+    {
+        private readonly ILogger<RedisController> _logger;
+        private readonly ICacheService _cacheService;
+        public RedisController(ILogger<RedisController> logger,ICacheService cacheService) { 
+            _logger = logger;
+            _cacheService = cacheService;
+        }
+
+        [HttpGet(Name = "AddKey")]
+        public bool AddKey(string Key,string Data)
+        {
+           
+            var expirationTime = DateTimeOffset.Now.AddMinutes(5.0);
+            return _cacheService.SetData<string>(Key,Data, expirationTime);
+        }
+
+        [HttpGet(Name = "AddKey")]
+        public string GetKey(string Key)
+        {
+            return _cacheService.GetData<string>(Key);
+        }
+
+        [HttpGet(Name = "AddKey")]
+        public bool RemoveKey(string Key)
+        {
+            return _cacheService.RemoveData(Key);
+        }
+    }
+}
+```
+
+Add a Xunit Test Project then Add a project référence to the RedisService project
+
+```
+using System;
+using Xunit;
+using RedisService.Cache;
+using StackExchange.Redis;
+using System.Text.Json;
+
+namespace RedisSampleTest
+{
+    public class CacheServiceTests
+    {
+        [Fact]
+        public void SetAndGetAndRemoveData_Success()
+        {
+            // Arrange
+            var cacheService = new CacheService();
+            var key = "testKey";
+            var testData = "MyData";
+
+            // Act
+            var setResult = cacheService.SetData(key, testData, DateTimeOffset.Now.AddMinutes(1));
+            var getResult = cacheService.GetData<string>(key);
+            var removeResult = cacheService.RemoveData(key);
+
+            // Assert
+            Assert.True(setResult);
+            Assert.NotNull(getResult);
+            Assert.Equal(testData, getResult);
+            Assert.True(removeResult);
+        }
+
+        [Fact]
+        public void GetData_NonexistentKey_ReturnsDefault()
+        {
+            // Arrange
+            var cacheService = new CacheService();
+            var key = "nonexistentKey";
+
+            // Act
+            var getResult = cacheService.GetData<string>(key);
+
+            // Assert
+            Assert.Equal(default(string), getResult);
+        }
+    }
+}
+```
 
 
 
